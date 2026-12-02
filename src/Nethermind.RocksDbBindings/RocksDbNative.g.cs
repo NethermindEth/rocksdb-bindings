@@ -1420,6 +1420,32 @@ public static unsafe partial class RocksDbNative
     [return: NativeTypeName("const char *")]
     public static extern sbyte* rocksdb_block_based_options_get_user_defined_index_factory_name([NativeTypeName("const rocksdb_block_based_table_options_t *")] rocksdb_block_based_table_options_t* options, [NativeTypeName("size_t *")] nuint* name_len);
 
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_block_based_options_set_use_udi_as_primary_index(rocksdb_block_based_table_options_t* opt, [NativeTypeName("unsigned char")] byte v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_block_based_options_get_use_udi_as_primary_index(rocksdb_block_based_table_options_t* opt);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_block_based_options_set_fail_if_no_udi_on_open(rocksdb_block_based_table_options_t* opt, [NativeTypeName("unsigned char")] byte v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_block_based_options_get_fail_if_no_udi_on_open(rocksdb_block_based_table_options_t* opt);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_block_based_options_set_index_mode(rocksdb_block_based_table_options_t* opt, int v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern int rocksdb_block_based_options_get_index_mode(rocksdb_block_based_table_options_t* opt);
+
+    public const uint rocksdb_block_based_table_index_mode_standard_only = 0;
+    public const uint rocksdb_block_based_table_index_mode_standard_default = 1;
+    public const uint rocksdb_block_based_table_index_mode_custom_default = 2;
+    public const uint rocksdb_block_based_table_index_mode_custom_only = 3;
+    public const uint rocksdb_block_based_table_index_mode_standard_required = 4;
+
     public const uint rocksdb_block_based_table_index_type_binary_search = 0;
     public const uint rocksdb_block_based_table_index_type_hash_search = 1;
     public const uint rocksdb_block_based_table_index_type_two_level_index_search = 2;
@@ -1515,6 +1541,10 @@ public static unsafe partial class RocksDbNative
     public static extern int rocksdb_compactionjobinfo_job_id([NativeTypeName("const rocksdb_compactionjobinfo_t *")] rocksdb_compactionjobinfo_t* info);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_compactionjobinfo_separate_remote_compaction_pool_selected([NativeTypeName("const rocksdb_compactionjobinfo_t *")] rocksdb_compactionjobinfo_t* info);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern int rocksdb_compactionjobinfo_num_l0_files([NativeTypeName("const rocksdb_compactionjobinfo_t *")] rocksdb_compactionjobinfo_t* info);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -1556,6 +1586,10 @@ public static unsafe partial class RocksDbNative
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern int rocksdb_subcompactionjobinfo_job_id([NativeTypeName("const rocksdb_subcompactionjobinfo_t *")] rocksdb_subcompactionjobinfo_t* info);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_subcompactionjobinfo_separate_remote_compaction_pool_selected([NativeTypeName("const rocksdb_subcompactionjobinfo_t *")] rocksdb_subcompactionjobinfo_t* info);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern int rocksdb_subcompactionjobinfo_subcompaction_job_id([NativeTypeName("const rocksdb_subcompactionjobinfo_t *")] rocksdb_subcompactionjobinfo_t* info);
@@ -1705,6 +1739,10 @@ public static unsafe partial class RocksDbNative
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [return: NativeTypeName("uint64_t")]
     public static extern ulong rocksdb_table_properties_udi_is_primary_index([NativeTypeName("const rocksdb_table_properties_t *")] rocksdb_table_properties_t* props);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("uint64_t")]
+    public static extern ulong rocksdb_table_properties_standard_index_is_stub([NativeTypeName("const rocksdb_table_properties_t *")] rocksdb_table_properties_t* props);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [return: NativeTypeName("uint64_t")]
@@ -2056,6 +2094,14 @@ public static unsafe partial class RocksDbNative
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [return: NativeTypeName("uint64_t")]
     public static extern ulong rocksdb_blob_file_garbage_info_garbage_blob_bytes([NativeTypeName("const rocksdb_blob_file_garbage_info_t *")] rocksdb_blob_file_garbage_info_t* info);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_compactionjobinfo_use_separate_remote_compaction_pool([NativeTypeName("const rocksdb_compactionjobinfo_t *")] rocksdb_compactionjobinfo_t* info);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_subcompactionjobinfo_use_separate_remote_compaction_pool([NativeTypeName("const rocksdb_subcompactionjobinfo_t *")] rocksdb_subcompactionjobinfo_t* info);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern rocksdb_compactionjobinfo_t* rocksdb_compactionjobinfo_create();
@@ -3582,6 +3628,16 @@ public static unsafe partial class RocksDbNative
     public static extern sbyte* rocksdb_readoptions_get_table_index_factory_name([NativeTypeName("const rocksdb_readoptions_t *")] rocksdb_readoptions_t* param0, [NativeTypeName("size_t *")] nuint* name_len);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_readoptions_set_read_index(rocksdb_readoptions_t* param0, int v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern int rocksdb_readoptions_get_read_index([NativeTypeName("const rocksdb_readoptions_t *")] rocksdb_readoptions_t* param0);
+
+    public const uint rocksdb_readoptions_read_index_default = 0;
+    public const uint rocksdb_readoptions_read_index_builtin = 1;
+    public const uint rocksdb_readoptions_read_index_prefer_custom = 2;
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern rocksdb_writeoptions_t* rocksdb_writeoptions_create();
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4617,6 +4673,12 @@ public static unsafe partial class RocksDbNative
     public static extern void rocksdb_transactiondb_multi_get_cf(rocksdb_transactiondb_t* txn_db, [NativeTypeName("const rocksdb_readoptions_t *")] rocksdb_readoptions_t* options, [NativeTypeName("const rocksdb_column_family_handle_t *const *")] rocksdb_column_family_handle_t** column_families, [NativeTypeName("size_t")] nuint num_keys, [NativeTypeName("const char *const *")] sbyte** keys_list, [NativeTypeName("const size_t *")] nuint* keys_list_sizes, [NativeTypeName("char **")] sbyte** values_list, [NativeTypeName("size_t *")] nuint* values_list_sizes, [NativeTypeName("char **")] sbyte** errs);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_transactiondb_batched_multi_get_cf(rocksdb_transactiondb_t* txn_db, [NativeTypeName("const rocksdb_readoptions_t *")] rocksdb_readoptions_t* options, rocksdb_column_family_handle_t* column_family, [NativeTypeName("size_t")] nuint num_keys, [NativeTypeName("const char *const *")] sbyte** keys_list, [NativeTypeName("const size_t *")] nuint* keys_list_sizes, rocksdb_pinnableslice_t** values, [NativeTypeName("char **")] sbyte** errs, [NativeTypeName("const bool")] bool sorted_input);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_transactiondb_batched_multi_get_cf_slice(rocksdb_transactiondb_t* txn_db, [NativeTypeName("const rocksdb_readoptions_t *")] rocksdb_readoptions_t* options, rocksdb_column_family_handle_t* column_family, [NativeTypeName("size_t")] nuint num_keys, [NativeTypeName("const rocksdb_slice_t *")] rocksdb_slice_t* keys_list, rocksdb_pinnableslice_t** values, [NativeTypeName("char **")] sbyte** errs, [NativeTypeName("const bool")] bool sorted_input);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void rocksdb_transactiondb_put(rocksdb_transactiondb_t* txn_db, [NativeTypeName("const rocksdb_writeoptions_t *")] rocksdb_writeoptions_t* options, [NativeTypeName("const char *")] sbyte* key, [NativeTypeName("size_t")] nuint klen, [NativeTypeName("const char *")] sbyte* val, [NativeTypeName("size_t")] nuint vlen, [NativeTypeName("char **")] sbyte** errptr);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -5314,6 +5376,13 @@ public static unsafe partial class RocksDbNative
     public static extern sbyte* rocksdb_options_get_db_host_id(rocksdb_options_t* opt, [NativeTypeName("size_t *")] nuint* size);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_options_set_use_separate_remote_compaction_pool(rocksdb_options_t* opt, [NativeTypeName("unsigned char")] byte v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_options_get_use_separate_remote_compaction_pool(rocksdb_options_t* opt);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void rocksdb_options_set_remote_compaction_manifest_floor(rocksdb_options_t* opt, [NativeTypeName("unsigned char")] byte v);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -5776,6 +5845,13 @@ public static unsafe partial class RocksDbNative
     public static extern byte rocksdb_trace_options_get_preserve_write_order(rocksdb_trace_options_t* opt);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_trace_options_set_include_read_write_options(rocksdb_trace_options_t* opt, [NativeTypeName("unsigned char")] byte v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_trace_options_get_include_read_write_options(rocksdb_trace_options_t* opt);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void rocksdb_block_cache_trace_options_set_sampling_frequency(rocksdb_block_cache_trace_options_t* opt, [NativeTypeName("uint64_t")] ulong v);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -5821,6 +5897,13 @@ public static unsafe partial class RocksDbNative
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [return: NativeTypeName("unsigned char")]
     public static extern byte rocksdb_compaction_options_get_allow_trivial_move(rocksdb_compaction_options_t* opt);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_compactoptions_set_skip_missing_blob_files(rocksdb_compactoptions_t* opt, [NativeTypeName("unsigned char")] byte v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_compactoptions_get_skip_missing_blob_files(rocksdb_compactoptions_t* opt);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void rocksdb_compactoptions_set_blob_garbage_collection_policy(rocksdb_compactoptions_t* opt, int v);
@@ -5921,6 +6004,13 @@ public static unsafe partial class RocksDbNative
     public static extern int rocksdb_ingestexternalfileoptions_get_file_opening_threads(rocksdb_ingestexternalfileoptions_t* opt);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_ingestexternalfileoptions_set_reject_too_old_file(rocksdb_ingestexternalfileoptions_t* opt, [NativeTypeName("unsigned char")] byte v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_ingestexternalfileoptions_get_reject_too_old_file(rocksdb_ingestexternalfileoptions_t* opt);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void rocksdb_open_and_compact_options_set_max_secondary_open_retries(rocksdb_open_and_compact_options_t* opt, [NativeTypeName("uint32_t")] uint v);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -5934,6 +6024,13 @@ public static unsafe partial class RocksDbNative
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [return: NativeTypeName("unsigned char")]
     public static extern byte rocksdb_import_column_family_options_get_move_files(rocksdb_import_column_family_options_t* opt);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    public static extern void rocksdb_import_column_family_options_set_reject_too_old_file(rocksdb_import_column_family_options_t* opt, [NativeTypeName("unsigned char")] byte v);
+
+    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: NativeTypeName("unsigned char")]
+    public static extern byte rocksdb_import_column_family_options_get_reject_too_old_file(rocksdb_import_column_family_options_t* opt);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void rocksdb_size_approximation_options_set_include_memtables(rocksdb_size_approximation_options_t* opt, [NativeTypeName("unsigned char")] byte v);
@@ -6120,20 +6217,6 @@ public static unsafe partial class RocksDbNative
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [return: NativeTypeName("unsigned char")]
     public static extern byte rocksdb_block_based_options_get_use_delta_encoding(rocksdb_block_based_table_options_t* opt);
-
-    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void rocksdb_block_based_options_set_use_udi_as_primary_index(rocksdb_block_based_table_options_t* opt, [NativeTypeName("unsigned char")] byte v);
-
-    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: NativeTypeName("unsigned char")]
-    public static extern byte rocksdb_block_based_options_get_use_udi_as_primary_index(rocksdb_block_based_table_options_t* opt);
-
-    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    public static extern void rocksdb_block_based_options_set_fail_if_no_udi_on_open(rocksdb_block_based_table_options_t* opt, [NativeTypeName("unsigned char")] byte v);
-
-    [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: NativeTypeName("unsigned char")]
-    public static extern byte rocksdb_block_based_options_get_fail_if_no_udi_on_open(rocksdb_block_based_table_options_t* opt);
 
     [DllImport("rocksdb", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern void rocksdb_block_based_options_set_whole_key_filtering(rocksdb_block_based_table_options_t* opt, [NativeTypeName("unsigned char")] byte v);

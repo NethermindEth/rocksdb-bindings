@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Nethermind.RocksDbBindings;
@@ -15,65 +16,82 @@ public unsafe sealed partial class RocksDb
     /// Creates an iterator that scans several key ranges, with the data blocks of all of them read together up front.
     /// </summary>
     /// <remarks>
-    /// Seek the start of each range, in the given order, and call <see cref="Iterator.Next"/> until the iterator is not
-    /// valid: each seek sets the upper bound to the limit of its range. <see cref="Iterator.SeekToFirst"/> seeks the first
-    /// range. A seek to any other key makes the iterator behave like a plain one from then on. The keys are copied, so
-    /// the caller may reuse them after the call.
+    /// Seek each range start in order and call <see cref="Iterator.Next"/> until the iterator becomes invalid.
+    /// Each seek sets the upper bound to that range's limit. <see cref="Iterator.SeekToFirst"/> starts the first range.
+    /// Call <see cref="Iterator.ThrowIfError"/> after each range to detect out-of-order seeks and read failures.
+    /// The keys are copied, so the caller may reuse them after the call.
     /// </remarks>
     /// <param name="ranges">The ranges, in ascending order and not overlapping; each start is below its limit.</param>
     /// <param name="cf">The column family; the default one when null.</param>
     /// <param name="readOptions">The read options; their iterate bounds are ignored.</param>
     /// <param name="useAsyncIo">Reads the blocks with async IO where the file system supports it.</param>
     /// <exception cref="ArgumentException"><paramref name="ranges"/> is empty.</exception>
+    /// <exception cref="ObjectDisposedException">The database, column family or read options have been disposed.</exception>
+    /// <exception cref="OverflowException">The combined key length or number of bounds exceeds <see cref="int.MaxValue"/>.</exception>
     /// <exception cref="RocksDbNativeException">The ranges are not in order, overlap, or the read fails.</exception>
+    [SkipLocalsInit]
     public Iterator NewMultiScanIterator(ReadOnlySpan<ScanRange> ranges, IColumnFamilyHandle? cf = null,
         ReadOptions? readOptions = null, bool useAsyncIo = false)
     {
         if (ranges.IsEmpty) throw new ArgumentException("At least one range is required.", nameof(ranges));
 
+        nint family = cf?.Handle ?? 0;
+        if (cf is not null) ObjectDisposedException.ThrowIf(family == 0, cf);
+
         using HandleLease lease = Lease();
         ReadOptions options = readOptions ?? DefaultReadOptions;
         using HandleLease optionsLease = options.Lease(out nint optionsHandle);
 
+        int sliceCount = checked(ranges.Length * 2);
         int keyBytes = 0;
-        foreach (ScanRange range in ranges) keyBytes += range.Start.Length + range.Limit.Length;
+        foreach (ScanRange range in ranges)
+            keyBytes = checked(keyBytes + range.Start.Length + range.Limit.Length);
 
-        byte[] keys = ArrayPool<byte>.Shared.Rent(keyBytes);
-        rocksdb_slice_t[] slices = ArrayPool<rocksdb_slice_t>.Shared.Rent(ranges.Length * 2);
-        try
+        byte[]? rentedKeys = null;
+        rocksdb_slice_t[]? rentedSlices = null;
+        const int MaxStackKeyBytes = 512;
+        // Even an empty bound needs a non-null address for the native string constructor.
+        Span<byte> keys = keyBytes <= MaxStackKeyBytes
+            ? stackalloc byte[Math.Max(1, keyBytes)]
+            : (rentedKeys = ArrayPool<byte>.Shared.Rent(keyBytes)).AsSpan(0, keyBytes);
+        Span<rocksdb_slice_t> slices = ranges.Length <= StackReadCapacity
+            ? stackalloc rocksdb_slice_t[sliceCount]
+            : (rentedSlices = ArrayPool<rocksdb_slice_t>.Shared.Rent(sliceCount)).AsSpan(0, sliceCount);
+        Span<rocksdb_slice_t> starts = slices[..ranges.Length];
+        Span<rocksdb_slice_t> limits = slices[ranges.Length..];
+
+        nint iteratorHandle;
+        sbyte* error = null;
+        // Keep the key bytes pinned until the native iterator has copied every slice.
+        fixed (byte* keysPtr = keys)
+        fixed (rocksdb_slice_t* startsPtr = starts)
+        fixed (rocksdb_slice_t* limitsPtr = limits)
         {
-            nint iteratorHandle;
-            fixed (byte* keysPtr = keys)
-            fixed (rocksdb_slice_t* slicesPtr = slices)
+            Span<byte> remaining = new(keysPtr, keyBytes);
+            for (int i = 0; i < ranges.Length; i++)
             {
-                int offset = 0;
-                for (int i = 0; i < ranges.Length; i++)
-                {
-                    slicesPtr[i] = Copy(ranges[i].Start.Span, keysPtr, ref offset);
-                    slicesPtr[ranges.Length + i] = Copy(ranges[i].Limit.Span, keysPtr, ref offset);
-                }
-
-                sbyte* error = null;
-                iteratorHandle = NativeCreateMultiScanIterator(RocksDbInterop.Db(NativeHandle),
-                    RocksDbInterop.ReadOptions(optionsHandle), cf is null ? null : RocksDbInterop.ColumnFamily(cf.Handle),
-                    (nuint)ranges.Length, slicesPtr, slicesPtr + ranges.Length, RocksDbInterop.Bool(useAsyncIo), &error);
-                RocksDbInterop.ThrowIfError(error);
+                starts[i] = Copy(ranges[i].Start.Span, ref remaining);
+                limits[i] = Copy(ranges[i].Limit.Span, ref remaining);
             }
 
-            return new Iterator(iteratorHandle, options, AcquireChildLease());
-        }
-        finally
-        {
-            ArrayPool<rocksdb_slice_t>.Shared.Return(slices);
-            ArrayPool<byte>.Shared.Return(keys);
+            iteratorHandle = NativeCreateMultiScanIterator(RocksDbInterop.Db(NativeHandle),
+                RocksDbInterop.ReadOptions(optionsHandle), RocksDbInterop.ColumnFamily(family),
+                (nuint)ranges.Length, startsPtr, limitsPtr, RocksDbInterop.Bool(useAsyncIo), &error);
         }
 
-        static rocksdb_slice_t Copy(ReadOnlySpan<byte> key, byte* keys, ref int offset)
+        if (rentedSlices is not null) ArrayPool<rocksdb_slice_t>.Shared.Return(rentedSlices);
+        if (rentedKeys is not null) ArrayPool<byte>.Shared.Return(rentedKeys);
+        RocksDbInterop.ThrowIfError(error);
+        if (iteratorHandle == 0) throw new InvalidOperationException("Native multi-range scan failed without an error.");
+
+        return new Iterator(iteratorHandle, options, AcquireChildLease());
+
+        static rocksdb_slice_t Copy(ReadOnlySpan<byte> key, ref Span<byte> remaining)
         {
-            key.CopyTo(new Span<byte>(keys + offset, key.Length));
-            rocksdb_slice_t slice = new() { data = (sbyte*)(keys + offset), size = (nuint)key.Length };
-            offset += key.Length;
-            return slice;
+            key.CopyTo(remaining);
+            sbyte* data = (sbyte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(remaining));
+            remaining = remaining[key.Length..];
+            return new rocksdb_slice_t { data = data, size = (nuint)key.Length };
         }
     }
 

@@ -70,6 +70,34 @@ public class MultiScanTests
     }
 
     [Test]
+    [Arguments(0UL, false)]
+    [Arguments(4096UL, true)]
+    public async Task MaxPrefetchSize_StopsTheScanPastTheCap(ulong maxPrefetchSize, bool stops)
+    {
+        using TestDatabase database = TestDatabase.Create();
+        byte[] value = new byte[256];
+        for (int i = 0; i < 2000; i++)
+            database.Db.Put(Encoding.UTF8.GetBytes($"k{i:D5}"), value);
+        using (FlushOptions flush = new FlushOptions().SetWaitForFlush(true))
+            database.Db.Flush(flush);
+
+        using Iterator iterator = database.Db.NewMultiScanIterator([Range("k", "l")], maxPrefetchSize: maxPrefetchSize);
+        int keys = 0;
+        for (iterator.SeekToFirst(); iterator.Valid(); iterator.Next())
+            keys++;
+
+        if (stops)
+        {
+            await Assert.That(keys).IsLessThan(2000);
+            await Assert.That(iterator.ThrowIfError).ThrowsExactly<RocksDbNativeException>();
+        }
+        else
+        {
+            await Assert.That(keys).IsEqualTo(2000);
+        }
+    }
+
+    [Test]
     public async Task SeekToFirst_SeeksTheFirstRange()
     {
         using TestDatabase database = Alphabet(flush: true);

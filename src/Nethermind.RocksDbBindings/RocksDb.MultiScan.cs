@@ -25,13 +25,17 @@ public unsafe sealed partial class RocksDb
     /// <param name="cf">The column family; the default one when null.</param>
     /// <param name="readOptions">The read options; their iterate bounds are ignored.</param>
     /// <param name="useAsyncIo">Reads the blocks with async IO where the file system supports it.</param>
+    /// <param name="maxPrefetchSize">
+    /// Caps the data blocks read up front from each table file, in compressed bytes; 0 means no cap. Past the cap the
+    /// iterator stops and <see cref="Iterator.ThrowIfError"/> throws, so read the remaining ranges another way.
+    /// </param>
     /// <exception cref="ArgumentException"><paramref name="ranges"/> is empty.</exception>
     /// <exception cref="ObjectDisposedException">The database, column family or read options have been disposed.</exception>
     /// <exception cref="OverflowException">The combined key length or number of bounds exceeds <see cref="int.MaxValue"/>.</exception>
     /// <exception cref="RocksDbNativeException">The ranges are not in order, overlap, or the read fails.</exception>
     [SkipLocalsInit]
     public Iterator NewMultiScanIterator(ReadOnlySpan<ScanRange> ranges, IColumnFamilyHandle? cf = null,
-        ReadOptions? readOptions = null, bool useAsyncIo = false)
+        ReadOptions? readOptions = null, bool useAsyncIo = false, ulong maxPrefetchSize = 0)
     {
         if (ranges.IsEmpty) throw new ArgumentException("At least one range is required.", nameof(ranges));
 
@@ -76,7 +80,7 @@ public unsafe sealed partial class RocksDb
 
             iteratorHandle = NativeCreateMultiScanIterator(RocksDbInterop.Db(NativeHandle),
                 RocksDbInterop.ReadOptions(optionsHandle), RocksDbInterop.ColumnFamily(family),
-                (nuint)ranges.Length, startsPtr, limitsPtr, RocksDbInterop.Bool(useAsyncIo), &error);
+                (nuint)ranges.Length, startsPtr, limitsPtr, RocksDbInterop.Bool(useAsyncIo), maxPrefetchSize, &error);
         }
 
         if (rentedSlices is not null) ArrayPool<rocksdb_slice_t>.Shared.Return(rentedSlices);
@@ -98,5 +102,5 @@ public unsafe sealed partial class RocksDb
     [DllImport("rocksdb", EntryPoint = "rocksdb_net_create_multi_scan_iterator", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     private static extern nint NativeCreateMultiScanIterator(rocksdb_t* db, rocksdb_readoptions_t* options,
         rocksdb_column_family_handle_t* family, nuint count, rocksdb_slice_t* starts, rocksdb_slice_t* limits,
-        byte useAsyncIo, sbyte** error);
+        byte useAsyncIo, ulong maxPrefetchSize, sbyte** error);
 }

@@ -27,13 +27,15 @@ class NetMultiScanIterator : public Iterator {
     options_.iterate_lower_bound = nullptr;
   }
 
-  Status Open(DB* db, ColumnFamilyHandle* family, bool use_async_io) {
+  Status Open(DB* db, ColumnFamilyHandle* family, bool use_async_io,
+              uint64_t max_prefetch_size) {
     ROCKSDB_NAMESPACE::MultiScanArgs args(family->GetComparator());
     args.reserve(keys_.size() / 2);
     for (size_t i = 0; i < keys_.size(); i += 2) {
       args.insert(Slice(keys_[i]), Slice(keys_[i + 1]));
     }
     args.use_async_io = use_async_io;
+    args.max_prefetch_size = max_prefetch_size;
     inner_.reset(db->NewIterator(options_, family));
     inner_->Prepare(args);
     return inner_->status();
@@ -80,7 +82,7 @@ rocksdb_iterator_t* rocksdb_net_create_multi_scan_iterator(
     rocksdb_t* db, const rocksdb_readoptions_t* options,
     rocksdb_column_family_handle_t* family, size_t count,
     const rocksdb_slice_t* starts, const rocksdb_slice_t* limits,
-    unsigned char use_async_io, char** errptr) {
+    unsigned char use_async_io, uint64_t max_prefetch_size, char** errptr) {
   try {
     if (count == 0) {
       SaveError(errptr, Status::InvalidArgument("No scan ranges"));
@@ -90,7 +92,8 @@ rocksdb_iterator_t* rocksdb_net_create_multi_scan_iterator(
         ? db->rep->DefaultColumnFamily() : family->rep;
     auto iterator =
         std::make_unique<NetMultiScanIterator>(options, count, starts, limits);
-    Status status = iterator->Open(db->rep, column_family, use_async_io != 0);
+    Status status = iterator->Open(db->rep, column_family, use_async_io != 0,
+                                    max_prefetch_size);
     if (!status.ok()) {
       SaveError(errptr, status);
       return nullptr;

@@ -86,6 +86,7 @@ public class MultiScanTests
         for (iterator.SeekToFirst(); iterator.Valid(); iterator.Next())
             keys++;
 
+        await Assert.That(iterator.IsPrefetchLimitReached).IsEqualTo(stops);
         if (stops)
         {
             await Assert.That(keys).IsLessThan(2000);

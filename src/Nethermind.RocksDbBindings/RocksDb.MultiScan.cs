@@ -27,7 +27,8 @@ public unsafe sealed partial class RocksDb
     /// <param name="useAsyncIo">Reads the blocks with async IO where the file system supports it.</param>
     /// <param name="maxPrefetchSize">
     /// Caps the data blocks read up front from each table file, in compressed bytes; 0 means no cap. Past the cap the
-    /// iterator stops and <see cref="Iterator.ThrowIfError"/> throws, so read the remaining ranges another way.
+    /// iterator stops, <see cref="Iterator.IsPrefetchLimitReached"/> is true and <see cref="Iterator.ThrowIfError"/> throws,
+    /// so read the remaining ranges another way.
     /// </param>
     /// <exception cref="ArgumentException"><paramref name="ranges"/> is empty.</exception>
     /// <exception cref="ObjectDisposedException">The database, column family or read options have been disposed.</exception>

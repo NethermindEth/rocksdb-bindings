@@ -112,4 +112,9 @@ rocksdb_iterator_t* rocksdb_net_create_multi_scan_iterator(
   }
 }
 
+unsigned char rocksdb_net_iter_prefetch_limit_reached(
+    const rocksdb_iterator_t* iterator) {
+  return iterator->rep->status().IsPrefetchLimitReached() ? 1 : 0;
+}
+
 }

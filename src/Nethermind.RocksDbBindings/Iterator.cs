@@ -157,4 +157,13 @@ public sealed unsafe class Iterator : IDisposable
         rocksdb_iter_get_error(RocksDbInterop.Iterator(NativeHandle), &errptr);
         RocksDbInterop.ThrowIfError(errptr);
     }
+
+    /// <summary>
+    /// Gets whether a multi-range scan stopped because it reached the prefetch cap given to
+    /// <see cref="RocksDb.NewMultiScanIterator"/>, so the rest of its ranges must be read another way.
+    /// </summary>
+    public bool IsPrefetchLimitReached => NativePrefetchLimitReached(RocksDbInterop.Iterator(NativeHandle)) != 0;
+
+    [DllImport("rocksdb", EntryPoint = "rocksdb_net_iter_prefetch_limit_reached", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern byte NativePrefetchLimitReached(rocksdb_iterator_t* iterator);
 }

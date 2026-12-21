@@ -23,6 +23,11 @@ extern ROCKSDB_LIBRARY_API rocksdb_iterator_t* rocksdb_net_create_multi_scan_ite
     const rocksdb_slice_t* starts, const rocksdb_slice_t* limits,
     unsigned char use_async_io, uint64_t max_prefetch_size, char** errptr);
 
+// Returns 1 when the iterator stopped because a multi-range scan reached its max_prefetch_size,
+// and 0 otherwise, also when it ended for another reason or failed.
+extern ROCKSDB_LIBRARY_API unsigned char rocksdb_net_iter_prefetch_limit_reached(
+    const rocksdb_iterator_t* iterator);
+
 #ifdef __cplusplus
 }
 #endif

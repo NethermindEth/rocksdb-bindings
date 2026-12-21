@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Demerzel Solutions Limited
 // SPDX-License-Identifier: MIT
 
+using System.Runtime.InteropServices;
 using static Nethermind.RocksDbBindings.Native.RocksDbNative;
 
 namespace Nethermind.RocksDbBindings;
@@ -16,6 +17,26 @@ public sealed class DbOptions : Options<DbOptions>
         rocksdb_options_set_read_io_executor_threads(RocksDbInterop.Options(handle), count);
         return this;
     }
+
+    /// <summary>
+    /// Makes a database opened with these options read with io_uring on Linux: <c>MultiGet</c>, async reads and
+    /// multi-range scans with async IO.
+    /// </summary>
+    /// <remarks>
+    /// Off by default, and every other database keeps reading without io_uring. RocksDB still reads synchronously on a
+    /// thread where io_uring cannot be set up, for example under a seccomp filter that blocks it. No effect on Windows
+    /// and macOS. It sets the database's environment, so <see cref="SetEnv"/> and this setter replace each other:
+    /// the one called last wins.
+    /// </remarks>
+    public unsafe DbOptions SetIoUring(bool enabled)
+    {
+        using HandleLease lease = Lease(out nint handle);
+        NativeSetIoUring(RocksDbInterop.Options(handle), RocksDbInterop.Bool(enabled));
+        return this;
+    }
+
+    [DllImport("rocksdb", EntryPoint = "rocksdb_net_options_set_io_uring", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    private static extern unsafe void NativeSetIoUring(rocksdb_options_t* options, byte enabled);
 
     // Read by an opening database, which takes its own reference: this slot can be pointed at
     // another environment afterwards, and that must not unroot the one already in use.

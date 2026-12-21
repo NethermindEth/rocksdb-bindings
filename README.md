@@ -82,6 +82,11 @@ macOS and filesystems without a read executor use RocksDB's synchronous
 fallback, which can block during submission. `DbOptions.SetReadIoExecutorThreads` configures the shared executor
 on supported builds. This API does not cancel submitted reads.
 
+Separately, RocksDB's own io_uring reads (`MultiGet`, and async reads such as
+multi-range scans with `useAsyncIo`) are off by default. On Linux,
+`DbOptions.SetIoUring(true)` turns them on for the databases opened with those
+options; every other database keeps reading without io_uring.
+
 ## Reusing iterator bounds
 
 `ReadOptions.UpdateIterateBounds` copies new lower and upper bounds into the

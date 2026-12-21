@@ -11,9 +11,9 @@ public class MultiScanTests
         new(Encoding.UTF8.GetBytes(start), Encoding.UTF8.GetBytes(limit));
 
     /// <summary>A database holding the keys <c>a</c> to <c>j</c>, optionally flushed to a table file.</summary>
-    private static TestDatabase Alphabet(bool flush)
+    private static TestDatabase Alphabet(bool flush, bool ioUring = false)
     {
-        TestDatabase database = TestDatabase.Create();
+        TestDatabase database = TestDatabase.Create(new DbOptions().SetCreateIfMissing().SetIoUring(ioUring));
         foreach (char key in "abcdefghij")
             database.Db.Put(key.ToString(), char.ToUpperInvariant(key).ToString());
 
@@ -27,13 +27,15 @@ public class MultiScanTests
     }
 
     [Test]
-    [Arguments(false, false)]
-    [Arguments(false, true)]
-    [Arguments(true, false)]
-    [Arguments(true, true)]
-    public async Task EachSeek_YieldsOnlyItsRange(bool flush, bool useAsyncIo)
+    [Arguments(false, false, false)]
+    [Arguments(false, true, false)]
+    [Arguments(true, false, false)]
+    [Arguments(true, true, false)]
+    [Arguments(true, false, true)]
+    [Arguments(true, true, true)]
+    public async Task EachSeek_YieldsOnlyItsRange(bool flush, bool useAsyncIo, bool ioUring)
     {
-        using TestDatabase database = Alphabet(flush);
+        using TestDatabase database = Alphabet(flush, ioUring);
         ScanRange[] ranges = [Range("", "a"), Range("b", "d"), Range("d", "e"), Range("g", "z")];
         using Iterator iterator = database.Db.NewMultiScanIterator(ranges, useAsyncIo: useAsyncIo);
 
@@ -48,6 +50,23 @@ public class MultiScanTests
         }
 
         await Assert.That(scans).IsEquivalentTo(new[] { "", "bBcC", "dD", "gGhHiIjJ" }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task MultiGet_ReadsTableFilesWithOrWithoutIoUring(bool ioUring)
+    {
+        using TestDatabase database = Alphabet(flush: true, ioUring);
+
+        KeyValuePair<byte[], byte[]?>[] results = database.Db.MultiGet(["b"u8.ToArray(), "x"u8.ToArray(), "j"u8.ToArray()]);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(results[0].Value).IsEquivalentTo("B"u8.ToArray(), CollectionOrdering.Matching);
+            await Assert.That(results[1].Value).IsNull();
+            await Assert.That(results[2].Value).IsEquivalentTo("J"u8.ToArray(), CollectionOrdering.Matching);
+        }
     }
 
     [Test]

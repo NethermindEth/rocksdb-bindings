@@ -258,7 +258,7 @@ jobs:
           if readelf -Ws build/librocksdb.so |
              awk '$7 == "UND" { sub(/@.*/, "", $8); print $8 }' |
              grep -qx RocksDbIOUringEnable; then
-            echo "::error::RocksDbIOUringEnable must be defined, or ROCKSDB_IO_URING=1 cannot turn on io_uring reads"
+            echo "::error::RocksDbIOUringEnable must be defined, or SetIoUring cannot turn on io_uring reads"
             exit 1
           fi
           if ! strings $library | grep -Fq "CreateIOUring failed"; then

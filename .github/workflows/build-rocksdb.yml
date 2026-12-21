@@ -255,6 +255,16 @@ jobs:
             echo "::error::epoll_pwait2 fails with ENOSYS on kernels before 5.11"
             exit 1
           fi
+          if readelf -Ws build/librocksdb.so |
+             awk '$7 == "UND" { sub(/@.*/, "", $8); print $8 }' |
+             grep -qx RocksDbIOUringEnable; then
+            echo "::error::RocksDbIOUringEnable must be defined, or ROCKSDB_IO_URING=1 cannot turn on io_uring reads"
+            exit 1
+          fi
+          if ! strings $library | grep -Fq "CreateIOUring failed"; then
+            echo "::error::RocksDB is built without io_uring"
+            exit 1
+          fi
           leaked=$(readelf --dyn-syms -W $library |
             awk '$1 ~ /^[0-9]+:$/ && $5 != "LOCAL" && $7 != "UND" { sub(/@@.*/, "", $8); print $8 }' |
             grep -Ev '^(rocksdb_|_init$|_fini$|_edata$|_end$|__bss_start$|$)' | sort -u || true)

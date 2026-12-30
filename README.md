@@ -82,6 +82,13 @@ macOS and filesystems without a read executor use RocksDB's synchronous
 fallback, which can block during submission. `DbOptions.SetReadIoExecutorThreads` configures the shared executor
 on supported builds. This API does not cancel submitted reads.
 
+An idle executor thread sleeps in `io_uring_enter`. Linux counts that sleep as
+iowait and IO pressure, about one core per executor thread, although no read is
+in flight and the thread uses no CPU. The native build opts the read ring out of
+that accounting, which needs Linux 6.15 or later. On older kernels `top`,
+`/proc/pressure/io` and the cgroup's `io.pressure` keep showing the idle thread
+as waiting for IO once the first async read has started the executor.
+
 ## Reusing iterator bounds
 
 `ReadOptions.UpdateIterateBounds` copies new lower and upper bounds into the

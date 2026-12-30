@@ -4,6 +4,7 @@
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 using Nethermind.RocksDbBindings.Native;
 
@@ -350,6 +351,91 @@ public class AsyncReadTests
 
         await Assert.That(async () => await prefetch).ThrowsNothing();
     }
+
+    /// <remarks>
+    /// An idle read executor thread sleeps in <c>io_uring_enter</c>. Linux counts that sleep as iowait and IO
+    /// pressure, about one core per thread although no read is in flight, unless the call carries
+    /// <c>IORING_ENTER_NO_IOWAIT</c>. Those counters are machine-wide and noisy, so this reads the flags of the
+    /// sleeping call instead.
+    /// Scenario:
+    /// 1. Skip unless this kernel has io_uring with <c>IORING_FEAT_NO_IOWAIT</c> (Linux 6.15).
+    /// 2. Run one prefetch, which needs the executor thread.
+    /// 3. The thread is then seen sleeping in <c>io_uring_enter</c>, and every such call has the flag.
+    /// </remarks>
+    [Test]
+    public async Task IdleReadExecutorThread_SleepsWithoutIoWait()
+    {
+        Skip.Unless(KernelHasIoUringNoIoWait(), "Needs io_uring with IORING_FEAT_NO_IOWAIT (Linux 6.15)");
+        using TestDatabase database = TestDatabase.Create();
+        byte[] keys = FixedKeys(8);
+        database.Db.Put(keys.AsSpan(0, PrefetchKeyLength), "value"u8);
+
+        await database.Db.PrefetchAsync(keys, PrefetchKeyLength);
+
+        List<uint> enterFlags = [];
+        bool usingLibevent = false;
+        for (int attempt = 0; attempt < 100 && enterFlags.Count == 0 && !usingLibevent; attempt++)
+        {
+            await Task.Delay(50);
+            enterFlags = ReadExecutorIoUringEnterFlags(out usingLibevent);
+        }
+        // Folly can fall back even if the small feature probe succeeded, e.g. under a locked-memory limit.
+        Skip.When(usingLibevent && enterFlags.Count == 0, "Read executor fell back to libevent");
+        const uint noIoWait = 1 << 7;
+        using (Assert.Multiple())
+        {
+            await Assert.That(enterFlags).IsNotEmpty();
+            foreach (uint flags in enterFlags)
+                await Assert.That(flags & noIoWait).IsEqualTo(noIoWait);
+        }
+    }
+
+    /// <summary>The flags argument of every read executor thread currently inside <c>io_uring_enter</c>.</summary>
+    private static List<uint> ReadExecutorIoUringEnterFlags(out bool usingLibevent)
+    {
+        usingLibevent = false;
+        List<uint> result = [];
+        foreach (string thread in Directory.GetDirectories("/proc/self/task"))
+        {
+            try
+            {
+                // The kernel keeps 15 characters of "RocksDBAsyncRead<n>".
+                if (!File.ReadAllText($"{thread}/comm").StartsWith("RocksDBAsyncRea", StringComparison.Ordinal))
+                    continue;
+                // "<number> <six arguments> <stack pointer> <program counter>" while inside a system call.
+                string[] call = File.ReadAllText($"{thread}/syscall").Split(' ');
+                if (call[0] == IoUringEnter)
+                    result.Add(Convert.ToUInt32(call[4], 16));
+                // glibc implements epoll_wait with epoll_pwait on arm64.
+                else if (call[0] == (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "22" : "232"))
+                    usingLibevent = true;
+            }
+            catch (IOException)
+            {
+                // The thread exited between the listing and the read.
+            }
+        }
+        return result;
+    }
+
+    private static unsafe bool KernelHasIoUringNoIoWait()
+    {
+        if (!OperatingSystem.IsLinux())
+            return false;
+        // struct io_uring_params: 120 bytes, features is its sixth 32-bit field.
+        uint* parameters = stackalloc uint[30];
+        new Span<uint>(parameters, 30).Clear();
+        using SafeFileHandle ring = new(syscall(IoUringSetup, 1, parameters), ownsHandle: true);
+        const uint featNoIoWait = 1 << 17;
+        return !ring.IsInvalid && (parameters[5] & featNoIoWait) != 0;
+    }
+
+    // The io_uring system calls have the same numbers on every Linux architecture .NET supports.
+    private const int IoUringSetup = 425;
+    private const string IoUringEnter = "426";
+
+    [DllImport("libc")]
+    private static extern unsafe nint syscall(nint number, nint entries, uint* parameters);
 
     [Test]
     public async Task Reads_SurviveDisposalOfDatabaseOptionsAndSnapshot()

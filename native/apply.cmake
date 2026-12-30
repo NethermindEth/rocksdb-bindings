@@ -23,3 +23,17 @@ configure_file("${CMAKE_CURRENT_LIST_DIR}/rocksdb_read.inc"
                "${ROCKSDB_SOURCE}/db/rocksdb_read.inc" COPYONLY)
 configure_file("${CMAKE_CURRENT_LIST_DIR}/rocksdb_read.h"
                "${ROCKSDB_SOURCE}/db/rocksdb_read.h" COPYONLY)
+
+# An idle read executor thread sleeps in io_uring_enter, which Linux counts as iowait unless
+# the ring opts out. Upstream does not set the option yet.
+file(READ "${ROCKSDB_SOURCE}/env/fs_posix.cc" source)
+if(NOT source MATCHES "setDisableIoWait")
+  set(anchor "options.setTaskRunCoop(true);")
+  string(FIND "${source}" "${anchor}" position)
+  if(position EQUAL -1)
+    message(FATAL_ERROR "GetReadIOUringOptions changed; update the iowait opt-out")
+  endif()
+  string(REPLACE "${anchor}" "${anchor}\n  options.setDisableIoWait(true);"
+         source "${source}")
+  file(WRITE "${ROCKSDB_SOURCE}/env/fs_posix.cc" "${source}")
+endif()

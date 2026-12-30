@@ -137,6 +137,12 @@ jobs:
           cp bindings/native/folly-liburing.patch vcpkg/ports/folly/
           sed -i '/        fix-fmt-header.patch/a\        folly-liburing.patch' \
             vcpkg/ports/folly/portfile.cmake
+          # Backport of facebook/folly@a3bce7d6f, which lets a ring opt out of iowait
+          # accounting. Drop once VCPKG_REF ships a Folly that includes it.
+          cp bindings/native/folly-disable-iowait.patch vcpkg/ports/folly/
+          sed -i '/        folly-liburing.patch/a\        folly-disable-iowait.patch' \
+            vcpkg/ports/folly/portfile.cmake
+          grep -q folly-disable-iowait.patch vcpkg/ports/folly/portfile.cmake
           ./vcpkg/vcpkg install --clean-after-build \
             jemalloc:$TRIPLET lz4:$TRIPLET "snappy[rtti]:$TRIPLET" zstd:$TRIPLET \
             "folly[liburing]:$TRIPLET"
